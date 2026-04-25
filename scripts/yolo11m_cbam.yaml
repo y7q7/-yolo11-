@@ -1,0 +1,47 @@
+# YOLO11m with CBAM (Convolutional Block Attention Module)
+# 用于消融实验 - 增强数据 + CBAM注意力机制
+
+# 基础参数
+nc: 1  # 类别数（LLVIP为1：person）
+scales:
+  # m: depth_multiple=0.67, width_multiple=0.75
+  depth_multiple: 0.67
+  width_multiple: 0.75
+
+# 主干网络 (Backbone)
+backbone:
+  # [from, repeats, module, args]
+  - [-1, 1, Conv, [64, 3, 2]]  # 0  卷积，下采样
+  - [-1, 1, Conv, [128, 3, 2]]  # 1  卷积，下采样
+  - [-1, 3, C3k2, [128, True]]  # 2  C3k2模块
+  - [-1, 1, Conv, [256, 3, 2]]  # 3  卷积，下采样
+  - [-1, 6, C3k2, [256, True]]  # 4  C3k2模块
+  - [-1, 1, Conv, [512, 3, 2]]  # 5  卷积，下采样
+  - [-1, 6, C3k2, [512, True]]  # 6  C3k2模块
+  - [-1, 1, Conv, [1024, 3, 2]]  # 7  卷积，下采样
+  - [-1, 3, C3k2, [1024, True]]  # 8  C3k2模块
+  - [-1, 1, CBAM, [1024]]  # 9  CBAM注意力模块
+
+# 头部网络 (Head)
+head:
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]  # 10 上采样
+  - [[-1, 6], 1, Concat, [1]]  # 11 与backbone第6层拼接
+  - [-1, 3, C3k2, [512, False]]  # 12 C3k2模块
+
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]  # 13 上采样
+  - [[-1, 4], 1, Concat, [1]]  # 14 与backbone第4层拼接
+  - [-1, 3, C3k2, [256, False]]  # 15 C3k2模块
+
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]  # 16 上采样
+  - [[-1, 2], 1, Concat, [1]]  # 17 与backbone第2层拼接
+  - [-1, 3, C3k2, [128, False]]  # 18 C3k2模块
+
+  - [-1, 1, Conv, [128, 3, 2]]  # 19 卷积，下采样
+  - [[-1, 12], 1, Concat, [1]]  # 20 与head第12层拼接
+  - [-1, 3, C3k2, [256, False]]  # 21 C3k2模块
+
+  - [-1, 1, Conv, [256, 3, 2]]  # 22 卷积，下采样
+  - [[-1, 9], 1, Concat, [1]]  # 23 与head第9层拼接
+  - [-1, 3, C3k2, [512, False]]  # 24 C3k2模块
+
+  - [[15, 18, 21], 1, Detect, [nc]]  # 25 检测头
